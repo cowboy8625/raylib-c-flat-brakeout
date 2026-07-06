@@ -26,41 +26,14 @@ web/build-raylib-host.sh
 make run-web
 ```
 
-## $(Game Title)
-
-![$(Game Title)](screenshots/screenshot000.png "$(Game Title)")
-
-### Description
-
-$(Your Game Description)
-
-### Features
-
-- $(Game Feature 01)
-- $(Game Feature 02)
-- $(Game Feature 03)
+## Breakout
 
 ### Controls
 
 Keyboard:
 
-- $(Game Control 01)
-- $(Game Control 02)
-- $(Game Control 03)
-
-### Screenshots
-
-_TODO: Show your game to the world, animated GIFs recommended!._
-
-### Developers
-
-- $(cowboy8625) - Dev, Art, Music
-
-### Links
-
-- YouTube Gameplay: $(YouTube Link)
-- itch.io Release: $(itch.io Game Page)
-- Steam Release: $(Steam Game Page)
+- Escape to pause
+- Right mouse button starts game
 
 ### License
 
