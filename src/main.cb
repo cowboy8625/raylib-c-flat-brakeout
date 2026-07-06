@@ -205,30 +205,66 @@ fn Ball_update(self: *Ball, gs: *GameState) void {
         }
         return;
     }
+
     self.x = self.x + self.dx;
     self.y = self.y + self.dy;
 
     if self.x < 0 {
+        self.x = 0;
         self.dx = 0 - self.dx;
     }
     if self.x > gs.screen_width - self.t.width {
+        self.x = gs.screen_width - self.t.width;
         self.dx = 0 - self.dx;
     }
     if self.y < 0 {
+        self.y = 0;
         self.dy = 0 - self.dy;
     }
     if self.y > gs.screen_height - self.t.height {
         self.dy = 0 - self.dy;
     }
 
-    if self.x < gs.platform.x + gs.platform.w {
-        if self.x + self.t.width > gs.platform.x {
-            if self.y < gs.platform.y + gs.platform.h {
-                if self.y + self.t.height > gs.platform.y {
+    // Only resolve paddle collision if the ball is moving downward
+    // into the paddle (prevents re-trigger jitter while overlapping).
+    if self.dy > 0 {
+        if self.x < gs.platform.x + gs.platform.w {
+            if self.x + self.t.width > gs.platform.x {
+                if self.y < gs.platform.y + gs.platform.h {
+                    if self.y + self.t.height > gs.platform.y {
 
-                    self.y = gs.platform.y - self.t.height;
+                        self.y = gs.platform.y - self.t.height;
 
-                    self.dy = 0 - self.dy;
+                        // Where did we hit, relative to paddle center?
+                        // -1.0 = far left edge, 0.0 = center, 1.0 = far right edge
+                        let ball_center_x: s32 = self.x + self.t.width / 2;
+                        let paddle_center_x: s32 = gs.platform.x + gs.platform.w / 2;
+                        let offset: s32 = ball_center_x - paddle_center_x;
+                        let half_w: s32 = gs.platform.w / 2;
+
+                        // Total speed stays constant; only the angle changes.
+                        let mut speed: s32 = self.dx;
+                        if speed < 0 {
+                            speed = 0 - speed;
+                        }
+                        let mut dy_speed: s32 = self.dy;
+                        if dy_speed < 0 {
+                            dy_speed = 0 - dy_speed;
+                        }
+                        let total_speed: s32 = speed + dy_speed;
+
+                        // Scale dx by hit offset (clamped so it can't exceed half_w)
+                        let mut clamped_offset: s32 = offset;
+                        if clamped_offset > half_w {
+                            clamped_offset = half_w;
+                        }
+                        if clamped_offset < 0 - half_w {
+                            clamped_offset = 0 - half_w;
+                        }
+
+                        self.dx = (total_speed * clamped_offset) / (half_w * 2);
+                        self.dy = 0 - dy_speed;
+                    }
                 }
             }
         }

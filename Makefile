@@ -29,7 +29,7 @@ run: $(OUT)
 
 # ---- Run Web ----
 run-web:
-	./web/build.sh $(SRC) && python3 -m http.server -d "/home/cowboy/Documents/Repos/c-flat-lang/raylib-6-game-jam/bin/web/main" 8000
+	./web/build.sh $(SRC) && python3 -m http.server -d "./bin/web/main" 8000
 
 # ---- Rebuild Web ----
 rebuild-web:
