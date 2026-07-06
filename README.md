@@ -28,6 +28,8 @@ make run-web
 
 ## Breakout
 
+_play it on the web [here](https://cowboy8625.github.io/raylib-c-flat-brakeout/bin/web/main/)_
+
 ### Controls
 
 Keyboard:
