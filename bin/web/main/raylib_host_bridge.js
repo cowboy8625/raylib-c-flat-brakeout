@@ -34,7 +34,6 @@ export function makeRaylibHost(getCflatExports, canvas) {
     return p;
   };
 
-  // Read a Texture2D (id:u32, width,height,mipmaps,format:i32) from c-flat memory.
   const readTexture = (ptr) => {
     const d = cfDV();
     return [
@@ -50,6 +49,7 @@ export function makeRaylibHost(getCflatExports, canvas) {
     const m = cfU8();
     return [m[ptr], m[ptr + 1], m[ptr + 2], m[ptr + 3]];
   };
+
   const readRect = (ptr) => {
     const d = cfDV();
     return [
@@ -59,6 +59,12 @@ export function makeRaylibHost(getCflatExports, canvas) {
       d.getFloat32(ptr + 12, true),
     ];
   };
+
+  const readVector2 = (ptr) => {
+    const d = cfDV();
+    return [d.getFloat32(ptr, true), d.getFloat32(ptr + 4, true)];
+  };
+
   const readCStr = (ptr) => {
     const m = cfU8();
     let end = ptr;
@@ -120,13 +126,64 @@ export function makeRaylibHost(getCflatExports, canvas) {
       const [r, g, b, a] = readColor(cPtr);
       module._cf_draw_rectangle(x, y, w, h, r, g, b, a);
     },
+    DrawLineEx: (startVecPtr, endVecPtr, thick, colorPtr) => {
+      const [start_x, start_y] = readVector2(startVecPtr);
+      const [end_x, end_y] = readVector2(endVecPtr);
+      const [r, g, b, a] = readColor(colorPtr);
+      module._cf_draw_line_ex(
+        start_x,
+        start_y,
+        end_x,
+        end_y,
+        thick,
+        r,
+        g,
+        b,
+        a,
+      );
+    },
     DrawText: (textPtr, x, y, fontSize, cPtr) => {
       const [r, g, b, a] = readColor(cPtr);
       withHostStr(readCStr(textPtr), (p) =>
         module._cf_draw_text(p, x, y, fontSize, r, g, b, a),
       );
     },
-    MeasureText: (textPtr, size) => 
+
+    DrawPoly: (vector2Ptr, side, radius, rotation, colorPtr) => {
+      const [x, y] = readVector2(vector2Ptr);
+      const [r, g, b, a] = readColor(colorPtr);
+      module._cf_draw_poly(x, y, side, radius, rotation, r, g, b, a);
+    },
+    DrawPolyLines: (vector2Ptr, side, radius, rotation, colorPtr) => {
+      const [x, y] = readVector2(vector2Ptr);
+      const [r, g, b, a] = readColor(colorPtr);
+      module._cf_draw_poly_lines(x, y, side, radius, rotation, r, g, b, a);
+    },
+    DrawPolyLinesEx: (
+      vector2Ptr,
+      side,
+      radius,
+      rotation,
+      lineThick,
+      colorPtr,
+    ) => {
+      const [x, y] = readVector2(vector2Ptr);
+      const [r, g, b, a] = readColor(colorPtr);
+      module._cf_draw_poly_lines_ex(
+        x,
+        y,
+        side,
+        radius,
+        rotation,
+        lineThick,
+        r,
+        g,
+        b,
+        a,
+      );
+    },
+
+    MeasureText: (textPtr, size) =>
       withHostStr(readCStr(textPtr), (p) => module._MeasureText(p, size)),
     IsKeyPressed: (key) => module._IsKeyPressed(key),
     IsKeyDown: (key) => module._IsKeyDown(key),
@@ -139,6 +196,28 @@ export function makeRaylibHost(getCflatExports, canvas) {
     GetMouseY: () => module._GetMouseY(),
     IsGamepadButtonPressed: (pad, btn) =>
       module._IsGamepadButtonPressed(pad, btn),
+    GetTouchX: () => module._GetTouchX(),
+    GetTouchY: () => module._GetTouchY(),
+    GetTouchPosition: (index) => {
+      throw new Error("This needs a shim in C, returns a Vector2");
+      // return module._GetTouchPosition(index);
+    },
+    GetTouchPointId: (index) => module._GetTouchPointId(index),
+    GetTouchPointCount: () => module._GetTouchPointCount(),
+    SetGesturesEnabled: (flags) => module._SetGesturesEnabled(flags),
+    IsGestureDetected: (gesture) => module._IsGestureDetected(gesture),
+    GetGestureDetected: () => module._GetGestureDetected(),
+    GetGestureHoldDuration: () => module._GetGestureHoldDuration(),
+    GetGestureDragVector: () => {
+      throw new Error("This needs a shim in C, returns a Vector2");
+      // return module._GetGestureDragVector();
+    },
+    GetGestureDragAngle: () => module._GetGestureDragAngle(),
+    GetGesturePinchVector: () => {
+      throw new Error("This needs a shim in C, returns a Vector2");
+      // return module._GetGesturePinchVector();
+    },
+    GetGesturePinchAngle: () => module._GetGesturePinchAngle(),
     GetFrameTime: () => module._GetFrameTime(),
     CheckCollisionRecs: (aPtr, bPtr) => {
       const a = readRect(aPtr);
@@ -152,6 +231,18 @@ export function makeRaylibHost(getCflatExports, canvas) {
         b[1],
         b[2],
         b[3],
+      );
+    },
+    CheckCollisionPointRec: (vector2Ptr, rectPtr) => {
+      const r = readRect(rectPtr);
+      const v = readVector2(vector2Ptr);
+      return module._cf_check_collision_point_rec(
+        v[0],
+        v[1],
+        r[0],
+        r[1],
+        r[2],
+        r[3],
       );
     },
 
@@ -240,6 +331,61 @@ export function makeRaylibHost(getCflatExports, canvas) {
     WaveFormat: (wave, a, b, c) => module._WaveFormat(wave, a, b, c),
     LoadWaveSamples: (wave) => module._LoadWaveSamples(wave),
     UnloadWaveSamples: (v) => module._UnloadWaveSamples(v),
+    SetAudioStreamBufferSizeDefault: (size) =>
+      module._SetAudioStreamBufferSizeDefault(size),
+
+    // Music
+    LoadMusicStream: (pathPtr) => {
+      const path = readCStr(pathPtr);
+      const hostPath = toHostStr(path);
+      try {
+        const h = module._cf_load_music_stream(hostPath);
+        const cfPtr = cfAlloc(4);
+        cfDV().setInt32(cfPtr, h, true);
+        return cfPtr; // Sound { handle: s32 }
+      } finally {
+        module._free(hostPath);
+      }
+    },
+    LoadMusicStreamFromMemory: (fileType, data, dataSize) => {
+      throw Error(
+        `Unimplemented LoadMusicStreamFromMemory ${fileType},${data}, ${dataSize}`,
+      );
+    },
+    IsMusicValid: (musicPtr) =>
+      module._cf_is_music_valid(cfDV().getInt32(musicPtr, true)),
+    UnloadMusicStream: (musicPtr) =>
+      module._cf_unload_music_stream(cfDV().getInt32(musicPtr, true)),
+    PlayMusicStream: (musicPtr) =>
+      module._cf_play_music_stream(cfDV().getInt32(musicPtr, true)),
+    UpdateMusicStream: (musicPtr) =>
+      module._cf_update_music_stream(cfDV().getInt32(musicPtr, true)),
+    IsMusicStreamPlaying: (musicPtr) =>
+      module._cf_is_music_playing(cfDV().getInt32(musicPtr, true)),
+    StopMusicStream: (musicPtr) =>
+      module._cf_stop_music_stream(cfDV().getInt32(musicPtr, true)),
+    PauseMusicStream: (musicPtr) =>
+      module._cf_pause_music_stream(cfDV().getInt32(musicPtr, true)),
+    ResumeMusicStream: (musicPtr) =>
+      module._cf_resume_music_stream(cfDV().getInt32(musicPtr, true)),
+    SeekMusicStream: (musicPtr, position) =>
+      module._cf_seek_music_stream(cfDV().getInt32(musicPtr, true), position),
+    SetMusicVolume: (musicPtr, volumn) =>
+      module._cf_set_music_volume(cfDV().getInt32(musicPtr, true), volumn),
+    SetMusicPitch: (musicPtr, pitch) =>
+      module._cf_set_music_pitch(cfDV().getInt32(musicPtr, true), pitch),
+    SetMusicPan: (musicPtr, pan) =>
+      module._cf_set_music_pitch(cfDV().getInt32(musicPtr, true), pan),
+    GetMusicTimeLength: (musicPtr) =>
+      module._cf_get_music_time_length(cfDV().getInt32(musicPtr, true)),
+    GetMusicTimeLength: (musicPtr) =>
+      module._cf_get_music_time_length(cfDV().getInt32(musicPtr, true)),
+    GetMusicTimePlayed: (musicPtr) =>
+      module._cf_get_music_time_played(cfDV().getInt32(musicPtr, true)),
+
+    // Random number
+    SetRandomSeed: (seed) => module._SetRandomSeed(seed),
+    GetRandomValue: (min, max) => module._GetRandomValue(min, max),
 
     write_bool: (n) => globalThis.__cflat_log(n ? "true" : "false"),
     write_u8: (n) => globalThis.__cflat_log(String(n)),
@@ -253,6 +399,17 @@ export function makeRaylibHost(getCflatExports, canvas) {
       globalThis.__cflat_log(s);
       return 0;
     },
+    // Only for this game
+    is_mobile: () => {
+      const height = window.innerHeight;
+      const width = window.innerWidth;
+      if (height < 720) return true;
+      if (width < 720) return true;
+      return false;
+    },
+
+    sqrtf: (x) => Math.fround(Math.sqrt(x)),
+    atan2f: (y, x) => Math.fround(Math.atan2(y, x)),
   };
 
   return {
